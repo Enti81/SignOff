@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "signoff",
+	"version": "${version}",
+	"name": "SignOff",
+	"description": "Strictly client-side performance mod. Stops idle signs, static decorations, idle armor stands, and far visual block entities from wasting client ticks. Speeds up ambient animation samples. Skips far decorative block entities, decoration entities, and new particles, and hides objects behind solid blocks. Limits sign text and name tag distances.",
+	"authors": [
+		"SignOff Team"
+	],
+	"license": "MIT",
+	"icon": "assets/signoff/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.signoff.SignOff"
+		]
+	},
+	"mixins": [
+		"signoff.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25"
+	}
+}
