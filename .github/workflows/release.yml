@@ -40,13 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           version=$(grep -E '^version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          minecraft_version=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           if [ -z "$version" ]; then
             echo "::error::Could not read version from gradle.properties."
-            exit 1
-          fi
-          if [ -z "$minecraft_version" ]; then
-            echo "::error::Could not read minecraft_version from gradle.properties."
             exit 1
           fi
           if [ "$RELEASE_TAG" != "$version" ] && [ "$RELEASE_TAG" != "v$version" ]; then
@@ -58,10 +53,7 @@ jobs:
             echo "::error::Expected jar not found: $jar"
             exit 1
           fi
-          {
-            echo "version=$version"
-            echo "minecraft_version=$minecraft_version"
-          } >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Attach the mod jar to the GitHub release
         env:
@@ -71,59 +63,3 @@ jobs:
           set -euo pipefail
           gh release upload "$RELEASE_TAG" "build/libs/signoff-${{ steps.mod.outputs.version }}.jar" --clobber
 
-      - name: Publish to Modrinth
-        env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-          MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID }}
-          RELEASE_BODY: ${{ github.event.release.body }}
-          RELEASE_NAME: ${{ github.event.release.name }}
-          PRERELEASE: ${{ github.event.release.prerelease }}
-          MC_VERSION: ${{ steps.mod.outputs.minecraft_version }}
-        run: |
-          set -euo pipefail
-          version="${{ steps.mod.outputs.version }}"
-          jar="build/libs/signoff-$version.jar"
-
-          if [ -z "${MODRINTH_TOKEN:-}" ] || [ -z "${MODRINTH_PROJECT_ID:-}" ]; then
-            echo "::warning::Modrinth upload skipped. Add the MODRINTH_TOKEN and MODRINTH_PROJECT_ID repository secrets to turn it on."
-            exit 0
-          fi
-
-          name="${RELEASE_NAME:-SignOff $version}"
-          changelog="${RELEASE_BODY:-}"
-          if [ -z "$changelog" ]; then
-            changelog="SignOff $version"
-          fi
-          version_type="release"
-          if [ "${PRERELEASE:-false}" = "true" ]; then
-            version_type="beta"
-          fi
-
-          jq -n \
-            --arg project_id "$MODRINTH_PROJECT_ID" \
-            --arg name "$name" \
-            --arg version_number "$version" \
-            --arg changelog "$changelog" \
-            --arg version_type "$version_type" \
-            --arg minecraft_version "$MC_VERSION" \
-            '{
-              project_id: $project_id,
-              name: $name,
-              version_number: $version_number,
-              changelog: $changelog,
-              version_type: $version_type,
-              game_versions: [$minecraft_version],
-              loaders: ["fabric"],
-              environment: "client_only",
-              featured: false,
-              dependencies: [],
-              file_parts: ["file1"],
-              primary_file: "file1"
-            }' > modrinth-version.json
-
-          curl --fail-with-body --silent --show-error --retry 3 \
-            --request POST "https://api.modrinth.com/v2/version" \
-            --header "Authorization: Bearer $MODRINTH_TOKEN" \
-            --form "data=<modrinth-version.json" \
-            --form "file1=@$jar"
-          echo "Uploaded SignOff $version to Modrinth."
